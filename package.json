@@ -1,0 +1,29 @@
+{
+  "name": "langbergs-dalarna-databank",
+  "version": "1.0.0",
+  "description": "MCP-server för John Långbergs Databank över Dalarna (Riksarkivet, CC0)",
+  "type": "module",
+  "main": "src/index.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/index.js",
+    "extract": "python3 build/extract.py",
+    "index": "node scripts/build-index.mjs",
+    "pretest": "node scripts/build-index.mjs",
+    "test": "node test/redaction.mjs && node test/smoke.mjs",
+    "pack": "node scripts/pack.mjs",
+    "test:bundle": "node test/redaction.mjs dist/bundle/data && node test/smoke.mjs dist/bundle/server/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "esbuild": "^0.25.0"
+  }
+}

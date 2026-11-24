@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.DS_Store
+data/text.bin
+data/index.bin
+data/meta.json
+
+# Omaskerad råtext med moderna personuppgifter: får aldrig publiceras
+data/databank.json.gz
+
+# Detaljerad maskeringsrapport: pekar ut var moderna personuppgifter finns i originalen
+granskning/maskeringsrapport-detaljer.md

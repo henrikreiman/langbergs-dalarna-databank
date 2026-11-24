@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/dist/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "langbergs-dalarna-databank",
+  "display_name": "Långbergs Dalarna Databank - Släktforskning",
+  "version": "1.0.0",
+  "description": "Sök och samtala med John Långbergs Databank över gårdar, släkter och Dalregementet i Gagnef, Leksand och Rättvik 1600–1901.",
+  "long_description": "Ger Claude tillgång till hela den transkriberade Databanken som John Långberg skänkt till Riksarkivet (CC0): ca 7 000 dokument om ca 5 000 gårdars äldsta historia i Gagnefs, Leksands och Rättviks kommuner (även Siljansnäs, Djura, Ål, Boda, Bjursås) och ca 1 200 rotar och befäl vid Dalregementet.\n\nAllt körs lokalt på din dator – ingen extra installation eller internetuppkoppling för sökningen behövs. Sökningen förstår gamla stavningsvarianter (Pehr/Per/Pär, Erich/Erik, Mattz/Mats, Oluf/Olof).\n\nExempel på frågor:\n- Vad finns om Lars Persson född 1629 i Västberg?\n- Gör en tidslinje över gården Tällberg L 5.\n- Vilka soldater fanns på rote 111 Hjelte vid Gagnefs kompani?\n\nKälla: Riksarkivet, \"Transkriberat arkivmaterial för släktforskning i Dalarna\" (publicerad 2025-02-14, licens CC0). Nedladdning: https://sok.riksarkivet.se/data-api/nedladdningsbara-datamangder/transkriberat-arkivmaterial-for-slaktforskning-i-dalarna",
+  "author": {
+    "name": "Henrik Reiman"
+  },
+  "license": "MIT",
+  "keywords": ["släktforskning", "genealogi", "Dalarna", "Riksarkivet", "Leksand", "Gagnef", "Rättvik", "Dalregementet"],
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "DATABANK_PDF_DIR": "${user_config.pdf_dir}"
+      }
+    }
+  },
+  "user_config": {
+    "pdf_dir": {
+      "type": "directory",
+      "title": "Mapp med original-PDF:er (valfritt)",
+      "description": "Om du har laddat ner och packat upp Databanken från Riksarkivet (https://sok.riksarkivet.se/data-api/nedladdningsbara-datamangder/transkriberat-arkivmaterial-for-slaktforskning-i-dalarna) kan du välja den mappen (den som innehåller \"Dalarna\" och \"Innehåll.pdf\"). Då kan Claude öppna originaldokumenten åt dig. Behövs inte för att söka.",
+      "required": false,
+      "default": ""
+    }
+  },
+  "tools": [
+    { "name": "sok", "description": "Fritextsökning i hela Databanken, med stöd för gamla stavningsvarianter" },
+    { "name": "hitta_dokument", "description": "Hitta gårdar, byar, rotar och kompanier via namn" },
+    { "name": "las_dokument", "description": "Läs hela texten för en gård, rote eller ett register" },
+    { "name": "bladdra", "description": "Bläddra i mappstrukturen (socken, by, gård, kompani, rote)" },
+    { "name": "om_databanken", "description": "Guide till förkortningar och numreringssystem" },
+    { "name": "oppna_original", "description": "Öppna original-PDF:en i datorns PDF-läsare" }
+  ],
+  "prompts_generated": true,
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}
