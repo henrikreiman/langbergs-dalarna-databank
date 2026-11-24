@@ -11,11 +11,11 @@ Undantag: upphovsmännen John Långberg och Ragnar Boman.
 
 - telefonnummer: 14
 - postnummer: 9
-- gatuadress: 23
-- person: 147
-- hushåll (moderna år): 57
+- gatuadress: 22
+- person: 150
+- hushåll (moderna år): 56
 - person (i mening): 8
-- dokument med kontaktuppgifter: 19
+- dokument med kontaktuppgifter: 18
 - dokument med personer födda 1920 eller senare: 32
 - överhoppade dubbletter: 1
 

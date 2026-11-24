@@ -509,6 +509,8 @@ export class Databank {
       approximate: capped,
       totalDocs: capped ? candidateDocs : groups.length,
       totalPages: capped ? candidateCount : scored.length,
+      // Så många dokument som faktiskt går att bläddra till (färre än totalDocs när träffarna har kapats)
+      availableDocs: groups.length,
       results: groups.slice(offset, offset + limit).map((g) => ({
         doc: g.doc,
         pageNo: g.best.pageNo,

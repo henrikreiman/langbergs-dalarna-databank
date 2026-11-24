@@ -8,10 +8,11 @@ import { REMOVED_PERSON, CUTOFF } from "../src/redact.js";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new Databank(process.argv[2] || path.join(root, "data"));
 
-const BIRTH = /\b(?:f\.|född|föddes)\D{0,25}?(1[6-9]\d\d|20\d\d)\b/gu;
+// Även "född 6 oktober 1940", "född 12.3.1934" och radbrutna datum: första årtalet inom 30 tecken efter ordet.
+const BIRTH = /(?<!\p{L})(?:f\.|född|föddes)[\s\S]{0,30}?\b(1[6-9]\d\d|20\d\d)\b/gu;
 const PNR = /\b(?:19|20)?\d{6}[-+]\d{4}\b/g;
 const PHONE = /(?<![\d])0\d{1,3}[ \t]?[-–][ \t]?\d{2,3}(?:[ \t]?\d{2,3}){1,3}(?!\d)/g;
-const WHITELIST = /John Långberg|Ragnar Boman/;
+const WHITELIST = /John Långberg|Ragnar Boman/g;
 
 const problems = [];
 let markers = 0;
@@ -22,8 +23,13 @@ for (let pi = 0; pi < db.pageCount; pi++) {
   const where = () => `${db.docOfPage(pi).title} (${db.docOfPage(pi).id}), sida ${pi - db.docOfPage(pi).firstPage + 1}`;
   for (const m of text.matchAll(BIRTH)) {
     if (Number(m[1]) < CUTOFF) continue;
-    const line = text.slice(text.lastIndexOf("\n", m.index) + 1, text.indexOf("\n", m.index) >>> 0);
-    if (WHITELIST.test(line)) continue;
+    // Undantag bara för upphovsmännens egna uppgifter: namnet högst 40 tecken före, utan meningsgräns
+    const before = text.slice(Math.max(0, m.index - 120), m.index);
+    const author = [...before.matchAll(WHITELIST)].pop();
+    if (author) {
+      const between = before.slice(author.index + author[0].length);
+      if (between.length <= 40 && !/[.;!?]\s|\n/.test(between)) continue;
+    }
     problems.push(`modernt födelseår: ${where()}`);
   }
   for (const _ of text.matchAll(PNR)) problems.push(`personnummer: ${where()}`);
@@ -65,3 +71,32 @@ for (const [input, keep] of addrCases) {
   }
 }
 console.log(`Adresstest OK: ${addrCases.length} fall`);
+
+// Personer: förkortade födelseuppgifter, undantaget för upphovsmännen och namn i första meningen.
+// [indata, text som ska finnas kvar, text som ska vara borta]
+const personCases = [
+  ["Son: Erik Persson, f. 1931 i Leksand, gift 1958.", null, "Erik Persson"],
+  ["Dotter: Anna, född 12.3.1934 i Gagnef.", null, "Anna"],
+  ["Son: Olof, f 1927, bonde.", null, "Olof"],
+  ["John Långberg, Leksand, född 1928, sammanställde Databanken.", "John Långberg, Leksand, född 1928", null],
+  ["John Långberg, född 1928. Hans dotter Karin Exempel född 1955 bor i Falun.", "John Långberg, född 1928", "Karin Exempel"],
+  ["Per Olsson, född 1890, bonde; son Erik Exempel född 1925, gift 1952 med Karin Svensson.", "Per Olsson, född 1890", "Erik Exempel"],
+  ["Per Olsson, född 1890, bonde; son Erik Exempel född 1925, gift 1952 med Karin Svensson.", null, "Karin Svensson"],
+  ["Son: Lars, f. 1692, soldat.", "Lars, f. 1692", null],
+];
+for (const [input, keep, gone] of personCases) {
+  const out = redactPage(input).text;
+  if ((keep && !out.includes(keep)) || (gone && out.includes(gone))) {
+    console.log(`FEL: personmaskering för ${JSON.stringify(input)} gav ${JSON.stringify(out)}`);
+    process.exit(1);
+  }
+}
+console.log(`Persontest OK: ${personCases.length} fall`);
+
+// Radbrytningar mellan meningar ska finnas kvar när en mening tas bort
+const nl = redactPage("Per Olsson, född 1890, bonde.\nHan flyttade 1912 till Tibble.\nDottern Anna Exempel född 1931 bor i Falun.").text;
+if (nl !== `Per Olsson, född 1890, bonde.\nHan flyttade 1912 till Tibble.\n${REMOVED_PERSON}`) {
+  console.log(`FEL: radbrytningar försvann vid meningsmaskering: ${JSON.stringify(nl)}`);
+  process.exit(1);
+}
+console.log("Radbrytningstest OK");

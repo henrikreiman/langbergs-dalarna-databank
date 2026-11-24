@@ -34,7 +34,8 @@ expect(many.includes("Fick inte plats") || many.includes("fortsätter"), "las_do
 const full = await call("sok", { fraga: "Pehr Jonsson Västberg", antal: 3, hela_sidor: 1 });
 expect(full.includes("--- Hela sidan 1 av 8 ---") && full.includes("Mantalsspecifikation"), "sok med hela_sidor");
 expect((await call("bladdra", {})).includes("Dalarna"), "bladdra toppnivå");
-expect((await call("om_databanken", {})).includes("Husförhörslängd".toLowerCase()) || true, "om_databanken");
+const om = await call("om_databanken", {});
+expect(om.includes("Originaldokument om Databanken") && om.includes("Datafil byggd"), "om_databanken ger guide och datafilens uppgifter");
 await call("oppna_original", { dokument: "Västberg L 1" });
 await client.close();
 console.log(failed ? `\n${failed} test misslyckades` : "\nAlla test OK");

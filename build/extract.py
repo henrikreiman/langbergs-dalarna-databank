@@ -112,9 +112,11 @@ def main():
           f"{total_chars:,} tecken på {time.time() - t0:.0f} s -> {out_path} "
           f"({os.path.getsize(out_path) / 1e6:.1f} MB)")
     if errors:
-        print(f"{len(errors)} fel:")
+        # Avbryt med fel, så att ett bygge med saknade dokument inte går vidare till paketet.
+        print(f"\nFEL: {len(errors)} PDF-filer kunde inte läsas och saknas i {out_path}:", file=sys.stderr)
         for e in errors:
-            print("  ", e)
+            print("  ", e, file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

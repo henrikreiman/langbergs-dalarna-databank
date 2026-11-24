@@ -13,13 +13,19 @@
 //  4. Telefonnummer, personnummer, postnummer och gatuadresser maskeras överallt (även när adressen
 //     bryts över en rad), utom adresser på rader där alla årtal är före 1900 (historiska gårdslägen).
 //  Undantag: Databankens upphovsmän John Långberg och Ragnar Boman (egna publicerade uppgifter).
+//  Undantaget gäller bara deras egna födelseuppgifter, inte andra personer i samma post.
 
 export const CUTOFF = 1920;
 export const REMOVED_PERSON = "[Uppgift om person född 1920 eller senare borttagen]";
 export const REMOVED_NUMBER = "[nummer borttaget]";
 export const REMOVED_ADDRESS = "[adress borttagen]";
 
-const BIRTH_RE = /född[a-zåäö]*\s+(?:den\s+)?(?:o\.\s*|omkring\s+)?(?:\d{1,2}\s+\p{L}+\.?\s+|\d{1,2}\/\d{1,2}\s+)?(1[6-9]\d\d|20\d\d)\b/gu;
+// Födelseuppgift: "född 1925", "född den 3 mars 1925", "född 12.3.1925", "född 3/4 1925",
+// "f. 1925", "f 1925", "föddes o. 1925", "född Andersson 15 januari (aftonen) 1966".
+// Första årtalet inom 30 tecken efter ordet räknas som födelseår. Det kan ibland vara ett
+// giftermåls- eller flyttår, men då tas hellre för mycket än för lite bort. Gruppen är året.
+const BIRTH_RE =
+  /(?<!\p{L})(?:född[a-zåäö]*|f\.|f(?=\s+(?:1[6-9]|20)\d\d\b))[\s\S]{0,30}?\b(1[6-9]\d\d|20\d\d)\b/gu;
 const YEAR_RE = /\b(1[5-9]\d\d|20\d\d)\b/g;
 const PNR_RE = /\b(?:19|20)?\d{6}[-+]\d{4}\b/g;
 const PHONE_RE = /(?<![\d])0\d{1,3}[ \t]?[-–][ \t]?\d{2,3}(?:[ \t]?\d{2,3}){1,3}(?!\d)/g;
@@ -32,6 +38,7 @@ const POSTAL_RE = new RegExp(
 );
 const STREET_RE = /\b\p{Lu}[\p{L}]*(?:\s\p{Lu}[\p{L}]*)?\s?(?:väg|vägen|gatan|gata|gränd|torget|torg|backe|backen|stigen|allé|plan|stråket)\s+\d+(?:\s?[A-Za-z]\b)?/gu;
 const WHITELIST_RE = /John Långberg|Ragnar Boman/;
+const WHITELIST_ALL_RE = /John Långberg|Ragnar Boman/g;
 
 // En ny post börjar med: hushållsnummer "1.11 |", en roll "Son:" / "(måg):", "***", "Hushållet",
 // eller ett namn följt av komma och "född".
@@ -42,16 +49,37 @@ function years(s) {
   return [...s.matchAll(YEAR_RE)].map((m) => Number(m[1]));
 }
 
+/**
+ * Är födelseuppgiften vid `index` upphovsmannens egen? Bara om namnet står strax före
+ * (högst 40 tecken, utan meningsgräns emellan), t.ex. "John Långberg, Leksand, född 1928".
+ * Andra personer i samma post eller mening (barn, makar) omfattas inte av undantaget.
+ */
+function isAuthorBirth(s, index) {
+  const before = s.slice(Math.max(0, index - 120), index);
+  const last = [...before.matchAll(WHITELIST_ALL_RE)].pop();
+  if (!last) return false;
+  const between = before.slice(last.index + last[0].length);
+  return between.length <= 40 && !/[.;!?]\s|\n/.test(between);
+}
+
+/** Första födelseuppgiften i posten (personens egen), eller null. Upphovsmännens räknas inte. */
 function ownBirthYear(entry) {
   BIRTH_RE.lastIndex = 0;
   const m = BIRTH_RE.exec(entry);
-  return m ? Number(m[1]) : null;
+  if (!m || isAuthorBirth(entry, m.index)) return null;
+  return Number(m[1]);
 }
 
 function hasModernBirth(s) {
-  BIRTH_RE.lastIndex = 0;
-  for (const m of s.matchAll(BIRTH_RE)) if (Number(m[1]) >= CUTOFF) return true;
+  BIRTH_RE.lastIndex = 0; // matchAll utgår från regexens lastIndex
+  for (const m of s.matchAll(BIRTH_RE)) if (Number(m[1]) >= CUTOFF && !isAuthorBirth(s, m.index)) return true;
   return false;
+}
+
+/** Delar `s` med en regex vars enda grupp är avgränsaren. Ger delarna och avgränsarna mellan dem. */
+function splitKeep(s, re) {
+  const all = s.split(re);
+  return { parts: all.filter((_, i) => i % 2 === 0), seps: all.filter((_, i) => i % 2 === 1) };
 }
 
 /** Delar en sida i poster (grupper av rader) och poster i hushåll (avgränsade av ***). */
@@ -80,7 +108,7 @@ export function redactPage(text) {
   const removedHouseholds = new Set();
   for (const e of entries) {
     const joined = e.lines.join("\n");
-    if (WHITELIST_RE.test(joined) || !hasModernBirth(joined)) continue;
+    if (!hasModernBirth(joined)) continue;
     const own = ownBirthYear(joined);
     if (own !== null && own >= CUTOFF) {
       events.push({ type: "person", preview: joined.slice(0, 70) });
@@ -88,20 +116,24 @@ export function redactPage(text) {
       removedHouseholds.add(e.household);
     } else {
       // Äldre person som nämner någon modern: ta bort just de meningarna
-      const sentences = joined.split(/(?<=[.!?])\s+(?=\p{Lu}|Anm:)/u);
-      const kept = [];
-      for (const s of sentences) {
-        if (s !== sentences[0] && hasModernBirth(s)) {
-          events.push({ type: "person (i mening)", preview: s.slice(0, 70) });
-          kept.push(REMOVED_PERSON);
-        } else kept.push(s);
+      // Avgränsarna (blanksteg eller radbrytning) sparas, så att raderna behåller sin form.
+      const { parts: kept, seps } = splitKeep(joined, /(?<=[.!?])(\s+)(?=\p{Lu}|Anm:)/u);
+      for (let i = 1; i < kept.length; i++) {
+        if (hasModernBirth(kept[i])) {
+          events.push({ type: "person (i mening)", preview: kept[i].slice(0, 70) });
+          kept[i] = REMOVED_PERSON;
+        }
       }
-      // Om första meningen (personens egen) innehöll en modern födsel men inte som egen födsel
-      if (hasModernBirth(kept[0]) && kept[0] !== REMOVED_PERSON) {
+      // Första meningen (personens egen) nämner någon modern: behåll satsdelarna före den
+      // och ta bort resten av meningen, så att även den moderna personens namn och
+      // övriga uppgifter (giftermål, bostad) försvinner, inte bara födelseåret.
+      if (hasModernBirth(kept[0])) {
         events.push({ type: "person (i mening)", preview: kept[0].slice(0, 70) });
-        kept[0] = kept[0].replace(BIRTH_RE, (m, y) => (Number(y) >= CUTOFF ? REMOVED_PERSON : m));
+        const c = splitKeep(kept[0], /(?<=[,;])(\s+)/);
+        const k = Math.max(c.parts.findIndex((p) => hasModernBirth(p)), 0);
+        kept[0] = c.parts.slice(0, k).map((p, i) => p + c.seps[i]).join("") + REMOVED_PERSON;
       }
-      e.lines = kept.join(" ").split("\n");
+      e.lines = kept.map((s, i) => s + (seps[i] ?? "")).join("").split("\n");
     }
   }
   // 3: hushållsrader som bara rör moderna år

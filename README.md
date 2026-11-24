@@ -115,12 +115,12 @@ Id:n är bara tekniska handtag. Claude anger källor med Långbergs eget dokumen
 
 Ett 30-tal filer innehåller personer födda på 1900-talet och några telefonnummer, adresser och ett personnummer. Detta maskeras när paketet byggs (`src/redact.js`):
 
-- **Personer födda 1920 eller senare** tas bort post för post. Nämns en sådan person i en äldre persons post tas bara den meningen bort.
+- **Personer födda 1920 eller senare** tas bort post för post. Födelseuppgifter känns igen i många former ("född 1925", "f. 1925", "född 12.3.1925", "född Andersson 15 januari 1966", även över radbrytningar). Nämns en sådan person i en äldre persons post tas den meningen bort, och står personen i postens första mening tas resten av meningen bort från och med den satsdelen.
 - **Hushållsrader** som bara rör år från 1920 och senare tas bort.
 - **Telefonnummer, personnummer, postnummer och gatuadresser** ersätts med `[nummer borttaget]` eller `[adress borttagen]`, även när en adress bryts över en rad. Adresser på rader med enbart årtal före 1900 behålls, eftersom de är historiska gårdslägen.
-- **Undantag:** upphovsmännen John Långberg och Ragnar Boman.
+- **Undantag:** upphovsmännen John Långberg och Ragnar Boman, men bara deras egna födelseuppgifter (namnet strax före, i samma mening). Släktingar och andra personer i samma post maskeras som vanligt.
 
-Varje bygge skriver två rapporter. [granskning/maskeringsrapport.md](granskning/maskeringsrapport.md) committas och visar bara hur mycket som tagits bort av varje slag. `granskning/maskeringsrapport-detaljer.md` visar dokument och sida för varje maskering, men inte vad som togs bort. Den skrivs bara lokalt och står i `.gitignore`, eftersom den annars skulle fungera som en karta över var moderna personuppgifter finns i Riksarkivets original. `npm test` fallerar om moderna födelseår, personnummer eller telefonnummer finns kvar. Den omaskerade texten i `data/databank.json.gz` följer aldrig med i paketet. Gränsen ändras med `CUTOFF` i `src/redact.js`.
+Varje bygge skriver två rapporter. [granskning/maskeringsrapport.md](granskning/maskeringsrapport.md) committas och visar bara hur mycket som tagits bort av varje slag. `granskning/maskeringsrapport-detaljer.md` visar dokument och sida för varje maskering, men inte vad som togs bort. Den skrivs bara lokalt och står i `.gitignore`, eftersom den annars skulle fungera som en karta över var moderna personuppgifter finns i Riksarkivets original. `npm test` fallerar om moderna födelseår, personnummer eller telefonnummer finns kvar, och `npm run pack` kör samma test på det paketerade datat och bygger ingen .mcpb-fil om det misslyckas. Den omaskerade texten i `data/databank.json.gz` följer aldrig med i paketet. Gränsen ändras med `CUTOFF` i `src/redact.js`.
 
 ## Säkerhet
 

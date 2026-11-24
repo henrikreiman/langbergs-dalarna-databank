@@ -37,14 +37,26 @@ cpSync(path.join(root, "mcpb", "bundle-package.json"), path.join(out, "package.j
 
 const manifest = JSON.parse(readFileSync(path.join(root, "mcpb", "manifest.json"), "utf8"));
 const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-if (manifest.version !== pkg.version) {
-  console.error(`Versionen skiljer sig: manifest ${manifest.version} vs package.json ${pkg.version}`);
+const serverVersion = readFileSync(path.join(root, "src", "index.js"), "utf8").match(/^const VERSION = "([^"]+)";/m)?.[1];
+if (manifest.version !== pkg.version || serverVersion !== pkg.version) {
+  console.error(
+    `Versionen skiljer sig: package.json ${pkg.version}, mcpb/manifest.json ${manifest.version}, src/index.js ${serverVersion ?? "(hittades inte)"}`,
+  );
   process.exit(1);
 }
 cpSync(path.join(root, "mcpb", "manifest.json"), path.join(out, "manifest.json"));
 cpSync(path.join(root, "mcpb", "icon.png"), path.join(out, "icon.png"));
 const r = buildCompact(dataFile, path.join(out, "data"), { reportPath: path.join(root, "granskning", "maskeringsrapport.md") });
 console.log(`Index: ${r.docs} dokument, ${r.pages} sidor, ${r.keys} sökord, ${r.redactions} maskeringar`);
+
+// Paketera aldrig data som inte klarar maskeringstestet.
+try {
+  execFileSync(process.execPath, [path.join(root, "test", "redaction.mjs"), path.join(out, "data")], { stdio: "inherit" });
+} catch {
+  console.error("\nMaskeringstestet misslyckades. Ingen .mcpb-fil har byggts.");
+  rmSync(path.join(root, "dist"), { recursive: true, force: true });
+  process.exit(1);
+}
 
 const mcpbCli = path.join(root, "node_modules", "@anthropic-ai", "mcpb", "dist", "cli", "cli.js");
 const target = path.join(root, "dist", "langbergs-dalarna-databank.mcpb");

@@ -99,11 +99,13 @@ server.registerTool(
     }
     const lines = [];
     if (r.partial) lines.push("OBS: Ingen sida innehöll alla sökorden. Visar sidor med flest av orden.\n");
-    lines.push(
+    const head =
       `${r.approximate ? "Ca " : ""}${r.totalDocs} dokument (${r.totalPages} sidor) matchar "${fraga}"${omrade ? ` inom "${omrade}"` : ""}. ` +
-        (r.approximate ? "Många träffar: lägg gärna till fler ord eller ett område. " : "") +
-        `Visar ${offset + 1}–${Math.min(offset + limit, r.totalDocs)}.\n`,
-    );
+      (r.approximate ? `Många träffar: bara de ${r.availableDocs} mest relevanta dokumenten kan visas. Lägg gärna till fler ord eller ett område. ` : "");
+    if (!r.results.length) {
+      return text(head + `Inga fler träffar att visa efter hoppa_over=${offset}.`);
+    }
+    lines.push(head + `Visar ${offset + 1}–${offset + r.results.length}.\n`);
     const fullCount = hela_sidor ?? 0;
     let fullUsed = 0;
     r.results.forEach((x, i) => {
@@ -119,7 +121,7 @@ server.registerTool(
       }
       lines.push("");
     });
-    if (offset + limit < r.totalDocs) lines.push(`Fler träffar finns: anropa igen med hoppa_over=${offset + limit}.`);
+    if (offset + limit < r.availableDocs) lines.push(`Fler träffar finns: anropa igen med hoppa_over=${offset + limit}.`);
     return text(lines.join("\n"));
   },
 );
@@ -296,7 +298,7 @@ server.registerTool(
     inputSchema: {
       dokument: z.string().describe("Dokumentets namn (t.ex. 'Västberg L 1'), id eller sökväg"),
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   async ({ dokument }) => {
     const db = await getDb();
