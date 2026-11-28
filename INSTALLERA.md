@@ -13,7 +13,7 @@ Databanken omfattar ca 5 000 gårdar och släkter i Gagnef, Mockfjärd, Leksand,
 ## Det här behöver du
 
 1. **Programmet Claude Desktop** för Mac eller Windows. Ladda ner det gratis från **claude.ai/download**.
-2. **Ett Claude-konto.** Du skapar ett när du startar programmet första gången.
+2. **Ett Claude-konto.** Gratiskontot räcker. Du skapar ett när du startar programmet första gången.
 3. **Filen `langbergs-dalarna-databank.mcpb`** (ca 12 MB). Ladda ner den här: **[langbergs-dalarna-databank.mcpb](https://github.com/henrikreiman/langbergs-dalarna-databank/releases/latest/download/langbergs-dalarna-databank.mcpb)**. Länken ger alltid den senaste versionen.
 
 ## Installation (ca 2 minuter)
